@@ -55,35 +55,46 @@ def plot_gmm_components(results):
     return fig,ax
 
 
-def plot_gmm(chosen_component,X_train,X_test,models):
+def plot_gmm(chosen_model,X_train,X_test):
         """
         
         """
         # chosen_component = 3
-        chosen_model = models[chosen_component - 1]
+        # chosen_model = models[chosen_component - 1]
     
         colors = ['blue','green','red',"purple","grey"]
+
+        cov_type = chosen_model.covariance_type
+
+        #Labels
+        labels_train = chosen_model.predict(X_train)
+        labels_test = chosen_model.predict(X_test)
+             
         fig,ax = plt.subplots()
-        ax.scatter(X_train.iloc[:,0],X_train.iloc[:,1],label='train')
-        ax.scatter(X_test.iloc[:,0],X_test.iloc[:,1],label='test')
+
+        ax.scatter(X_train.iloc[:,0],X_train.iloc[:,1],label='train',c=[colors[i] for i in labels_train])
+        ax.scatter(X_test.iloc[:,0],X_test.iloc[:,1],label='test',c=[colors[i] for i in labels_test],marker='x')
     
-        for n in range(chosen_component):
+        for n in range(chosen_model.n_components):
             mean = chosen_model.means_[n,:2]
-            covariance = chosen_model.covariances_[n][:2,:2]
+            if cov_type =='spherical':
+                covariance = np.eye(2) * chosen_model.covariances_[n]
+                
+                v,w = linalg.eigh(covariance)
+                
+                angle = np.arctan2(w[0][1],w[0][0])
+                angle = 180.0 * angle / np.pi
+                v = 2.0 * np.sqrt(2.0) * np.sqrt(v)
+                # covariance = 
+                ellipse = Ellipse(mean,v[0],v[1],angle = 180.0 + angle,color=colors[n])
+                ellipse.set_clip_box(fig.bbox)
+                ellipse.set_alpha(0.5)
+                ax.add_patch(ellipse)
+        ax.set_xlabel("Dimension 1")
+        ax.set_ylabel("Dimension 2")
+        ax.legend()
             
-            v,w = linalg.eigh(covariance)
-            
-            angle = np.arctan2(w[0][1],w[0][0])
-            angle = 180.0 * angle / np.pi
-            v = 2.0 * np.sqrt(2.0) * np.sqrt(v)
-            # covariance = 
-            ellipse = Ellipse(mean,v[0],v[1],angle = 180.0 + angle,color=colors[n])
-            ellipse.set_clip_box(fig.bbox)
-            ellipse.set_alpha(0.5)
-            ax.add_patch(ellipse)
-            
-            
-        fig.legend()
+        plt.axis('equal')
         # fig.show()
         return fig,ax
 
