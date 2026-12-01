@@ -6,6 +6,7 @@ import seaborn as sns
 from scipy import linalg
 import numpy as np
 from matplotlib.patches import Ellipse
+import adjustText # Overlapping annotation in plots MCA
 
 def corr_cluster(df):
     """
@@ -27,11 +28,38 @@ def corr_cluster(df):
     # plt.show()
     return None
 
+def plot_gmm_components(results):
+    fig,ax = plt.subplots(nrows=1,ncols=2,figsize=(12,4),sharex=True)
+
+    bic,aic = results
+    sns.barplot(
+    data=bic,
+    
+    x="Number of components",
+    y="BIC score",
+    hue="Type of covariance",
+    ax=ax[0]
+    )
+    ax[0].set_ylabel("Cross-validated BIC")
+
+    sns.barplot(
+    data=aic,
+    
+    x="Number of components",
+    y="AIC score",
+    hue="Type of covariance",
+    ax=ax[1]
+    )
+    ax[1].set_ylabel("Cross-validated AIC")
+
+    return fig,ax
+
+
 def plot_gmm(chosen_component,X_train,X_test,models):
         """
         
         """
-        chosen_component = 3
+        # chosen_component = 3
         chosen_model = models[chosen_component - 1]
     
         colors = ['blue','green','red',"purple","grey"]
@@ -56,18 +84,80 @@ def plot_gmm(chosen_component,X_train,X_test,models):
             
             
         fig.legend()
-        fig.show()
-        return None
+        # fig.show()
+        return fig,ax
 
 
 def plot_mca(mca,X,color):
-     """
-     input:
-     mca : MCA model
-     X : data model was fitted on
-     color: color
-     """
-     
+    
+    
+    
+    """
+    input:
+    mca : MCA model
+    X : data model was fitted on
+    color: color
+    
+    output:
+    fig,ax 
+    """
+    labels = {
+    '43.E': 'Lectures (in person)',
+    '43.F': 'Lectures (from home)',
+    '43.A': 'Slides', 
+    '43.B': 'Extra exercises',
+    '43.C': 'Books',
+    '43.D': 'Lovelace', 
+    '43.G': 'Practice sessions',
+    '43.H': 'Summaries',
+    '43.I': 'Peers', 
+    '43.J': 'Feedback',
+    '44': 'Practice att.', 
+    '45': 'Lecture att.'
+    }
+    # Coordinates
+    cords = mca.column_coordinates(X)
+
+    #Keep columns that do not end in '0' (not used strategy)
+    keep = [index[-1] != '0' for index in cords.index]
+    cords = cords[keep]
+
+    
+    # Percentage of inertia per dimension (corrected)
+    percentage = mca.percentage_of_variance_
+    
+    # plotting
+    fig,ax = plt.subplots(figsize=(7,5))
+    ax.scatter(cords[0],cords[1],color=color)
+    ax.set_xlabel(f"Dimension 1 ({percentage[0]:.2f}%)")
+    ax.set_ylabel(f"Dimension 2 ({percentage[1]:.2f}%)")
+
+    # Lines from origin
+    ax.axhline(0,color='grey',alpha=0.5)
+    ax.axvline(0,color='grey',alpha=0.5)
+
+    # Annotation for the points
+    annotations = []
+    for index in cords.index:
+        question,answer = index.split("__") # Split on __ question = 43.x, answer= 1
+
+        # cords for both dimensions
+        x= cords.loc[index,0]
+        y= cords.loc[index,1]
+
+        # if strategy question
+        # print(question[:2])
+        if question[:2] == '43':
+            label = labels[question]
+        else: # attendance (shows answer)
+            label = f"{labels[question]} {answer}"
 
 
-     return fig,ax
+        # ax.annotate(label,(x,y),fontsize=7,xytext=(3,3),textcoords='offset points')
+        annotations.append(ax.text(x,y,label,fontsize=7))
+    adjustText.adjust_text(annotations,ax=ax, arrowprops=dict(arrowstyle="->", color='r', lw=0.5))
+        
+    # print(cords)
+    
+    
+    return fig,ax
