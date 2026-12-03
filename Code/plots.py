@@ -8,6 +8,9 @@ import numpy as np
 from matplotlib.patches import Ellipse
 import adjustText # Overlapping annotation in plots MCA
 
+
+
+main_color = "#e3000b" # Radboud colors 
 def corr_cluster(df):
     """
     Plot correlation and clustermap
@@ -53,6 +56,35 @@ def plot_gmm_components(results):
     ax[1].set_ylabel("Cross-validated AIC")
 
     return fig,ax
+
+def plot_lca_components(results):
+    fig,ax = plt.subplots(nrows=1,ncols=2,figsize=(12,4),sharex=True)
+
+    bic,aic = results
+    sns.barplot(
+    data=bic,
+    
+    x="Number of components",
+    y="BIC score",
+    color=main_color,
+    ax=ax[0]
+    )
+    ax[0].set_ylabel("Cross-validated BIC")
+    ax[0].set_xlabel("Number of classes")
+
+    sns.barplot(
+    data=aic,
+    
+    x="Number of components",
+    y="AIC score",
+    color=main_color,
+    ax=ax[1]
+    )
+    ax[1].set_ylabel("Cross-validated AIC")
+    ax[1].set_xlabel("Number of classes")
+
+    return fig,ax
+
 
 
 def plot_gmm(chosen_model,X_train,X_test):

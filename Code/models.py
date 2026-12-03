@@ -7,6 +7,7 @@ from sklearn.mixture import GaussianMixture
 from scipy import linalg
 import numpy as np
 from matplotlib.patches import Ellipse
+import stepmix
 from stepmix.stepmix import StepMix
 from sklearn.model_selection import GridSearchCV
 import pandas as pd
@@ -127,7 +128,17 @@ def GMM(X_train,X_test):
 
     # return models
 
-def LCA(X_train,X_test):
+
+def lca_bic_score(estimator, X):
+    """Callable to pass to GridSearchCV that will use the BIC score."""
+    # Make it negative since GridSearchCV expects a score to maximize
+    return -estimator.bic(X)
+
+def lca_aic_score(estimator, X):
+    """Callable to pass to GridSearchCV that will use the BIC score."""
+    # Make it negative since GridSearchCV expects a score to maximize
+    return -estimator.aic(X)
+def LCA(X_train):
     """
     input:
     X_train : Train set 
@@ -138,13 +149,51 @@ def LCA(X_train,X_test):
     models : LCA models
     
     """
+    grid_searches = []
+    results = []
 
-    components = range(1,7)
+    for score_func,name in [(lca_bic_score,"BIC score"),(lca_aic_score,"AIC score")]:
 
-    models = [] # List of fitted models
-    for n in components:
-        model = StepMix(n_components=n, measurement="categorical",random_state=42,n_init=20).fit(X_train)
-        print(f'components:{n}\n\tBIC:{model.bic(X_train):.2f}\n\tAIC:{model.aic(X_train):.2f}')
-        models.append(model)
-    return models
-    
+        param_grid = {
+        "n_components": range(1, 7),}
+
+        grid_search = GridSearchCV(
+            StepMix(measurement="categorical",random_state=42,n_init=20,verbose=0,progress_bar=0), param_grid=param_grid, scoring=score_func,cv=5
+        )
+        grid_search.fit(X_train)
+
+
+
+
+        df = pd.DataFrame(grid_search.cv_results_)[
+        ["param_n_components", "mean_test_score"]
+        ]
+        df["mean_test_score"] = -df["mean_test_score"]
+        df = df.rename(
+            columns={
+                "param_n_components": "Number of components",
+                "mean_test_score": name,
+            }
+        )
+        print(grid_search.best_params_)
+        grid_searches.append(grid_search)
+        results.append(df)
+    return grid_searches,results
+
+    # components = range(1,7)
+
+    # models = [] # List of fitted models
+    # for n in components:
+    #     model = StepMix(n_components=n, measurement="categorical",random_state=42,n_init=20).fit(X_train)
+    #     print(f'components:{n}\n\tBIC:{model.bic(X_train):.2f}\n\tAIC:{model.aic(X_train):.2f}')
+    #     models.append(model)
+    # return models
+
+def LCA_blrt(X_train):
+    """
+    Run BLRT test for a range of 4 of classes
+    """
+    model = StepMix(measurement="categorical",random_state=42,n_init=20,verbose=0,progress_bar=0)
+
+    p_vals = stepmix.bootstrap.blrt_sweep(model, X_train, Y=None, low=1, high=4, n_repetitions=100, random_state=42)
+    return p_vals
