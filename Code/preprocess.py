@@ -42,6 +42,7 @@ def translate(df):
     # Question 44 and 45 will be translated to numerical values
     df["44"] = df["44"].replace(["A","B","C","D","E"],[1,2,3,4,5])
     df["45"] = df["45"].replace(["A","B","C","D","E"],[1,2,3,4,5])
+    df["41"] = df["41"].replace(["A","B","C","D","E"],[1,2,3,4,5])
     # Question 43 needs to be represented as 10 distinct columns to indicate if strategy was present (0=no 1=yes)
     
 
@@ -73,3 +74,54 @@ def translate(df):
     df['45'] = normalize_0_1(df['45'])
     # print("\nafter\n",df.head())
     return df,df_unnorm
+
+def prepare_XGBoost(X_train,X_test,mca,chosen_model):
+    """
+    Input:
+
+    X_train: Train data raw
+    X_test: Test data raw
+    mca: MCA model 
+    chosen_model: GMM model 
+
+    Output:
+    Train and test with new cluster probability columns
+
+    target variable y as seperate data 
+    """
+    # Remove Q40 (which cohort)
+    X_train = X_train.drop(columns=['40'])
+    X_test = X_test.drop(columns=['40'])
+
+    # Remove implausible hours per week with mask
+    mask_train = X_train["46"]<20
+    mask_test = X_test["46"]<20
+
+    X_train = X_train[mask_train]
+    X_test = X_test[mask_test]
+
+    # Make target variables
+    y_train = X_train['points'].copy()
+    y_test = X_test['points'].copy()
+
+    # Remove target variables from original table
+    X_train = X_train.drop(columns='points')
+    X_test = X_test.drop(columns='points')
+
+    # Mask for first 3 dimensions of the MCA
+    dim_mask = mca.row_coordinates(X_train).columns[:3]
+    dim_mask2 = mca.row_coordinates(X_test).columns[:3]
+
+    # Cluster probabilities
+    cluster_probabilities_train = chosen_model.predict_proba(mca.row_coordinates(X_train)[dim_mask])
+    cluster_probabilities_test = chosen_model.predict_proba(mca.row_coordinates(X_test)[dim_mask2])
+
+    # Add cluster probabilities as columns for train and test set
+    X_train["proba_1"]=cluster_probabilities_train[:,0]
+    X_train["proba_2"]=cluster_probabilities_train[:,1]
+
+    X_test["proba_1"]=cluster_probabilities_test[:,0]
+    X_test["proba_2"]=cluster_probabilities_test[:,1]
+
+
+    return X_train,X_test,y_train,y_test
