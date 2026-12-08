@@ -10,6 +10,9 @@ from matplotlib.patches import Ellipse
 import stepmix
 from stepmix.stepmix import StepMix
 from sklearn.model_selection import GridSearchCV
+from sklearn.metrics import root_mean_squared_error,mean_squared_error,r2_score
+from sklearn.linear_model import LinearRegression
+import xgboost as xgb
 import pandas as pd
 
 def MCA(X_train,X_test):
@@ -197,3 +200,60 @@ def LCA_blrt(X_train):
 
     p_vals = stepmix.bootstrap.blrt_sweep(model, X_train, Y=None, low=1, high=4, n_repetitions=100, random_state=42)
     return p_vals
+
+def XGBoost(X_train,X_test,y_train,y_test):
+
+    # Parameters
+    parameters = {
+                'learning_rate': [0.01, 0.05, 0.1],
+                'max_depth': [2, 3, 4],
+                'min_child_weight': [1,5,10],
+                'n_estimators': [1,5,25,50,100,250]
+    }
+
+    # 5 fold cross-validation
+    xgb_grid = GridSearchCV(
+        xgb.XGBRegressor(objective='reg:squarederror', random_state=42),
+        parameters,
+        cv = 5,
+        scoring='neg_mean_absolute_error',
+        n_jobs=-1
+    )
+
+    # Start
+    xgb_grid.fit(X_train,y_train)
+
+    # Print score squarred error + parameters
+    print(-xgb_grid.best_score_)
+    print(xgb_grid.best_params_)
+
+    # Pick best estimator
+    bst = xgb_grid.best_estimator_
+    return bst
+
+def eval_model(model,X_test,y_test):
+    # Evaluate best estimator on test set
+    y_pred = model.predict(X_test)
+    rmse = root_mean_squared_error(y_test,y_pred)
+    mse= mean_squared_error(y_test,y_pred)
+    r2 = r2_score(y_test,y_pred)
+
+    print(f"Root Mean Squared Error (RMSE): {rmse:.2f}")
+    print(f"Mean Squared Error (MSE): {mse:.2f}")
+    print(f"R2 score: {r2:.2f}")
+    return
+
+def baseline_test(X_train,X_test,y_train,y_test):
+
+
+    # Impute NaN values in Q47
+    median47 = X_train['47'].median()
+    X_train['47'] = X_train['47'].fillna(median47)
+    X_test['47'] = X_test['47'].fillna(median47)
+
+    # Fit Linear Regression model on training data
+    lr = LinearRegression().fit(X_train,y_train)
+
+    # Evaluate model
+    eval_model(lr,X_test,y_test)
+    return lr
