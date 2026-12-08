@@ -2,7 +2,7 @@
 The code used in order to preprocess all the data
 """
 import pandas as pd
-
+import pickle
 def remove_no_consent(df,col,remove_nan):
     """
     input:
@@ -125,3 +125,36 @@ def prepare_XGBoost(X_train,X_test,mca,chosen_model):
 
 
     return X_train,X_test,y_train,y_test
+
+
+def load_saved():
+    """
+    Function for the recommendation notebook that loads the saved data and models
+    
+    output: 
+
+    X_train,X_test,y_train,y_test
+    mca: MCA model
+    gmm: GMM 
+    """
+
+    X_train = pd.read_csv("Results/X_train", on_bad_lines='skip')
+    X_test = pd.read_csv("Results/X_test", on_bad_lines='skip')
+
+    # Make target variables
+    y_train = X_train['points'].copy()
+    y_test = X_test['points'].copy()
+
+    # Remove target variables from original table
+    X_train = X_train.drop(columns='points')
+    X_test = X_test.drop(columns='points')
+
+
+    # load GMM
+    with open('Results/GMM.pkl','rb') as f:
+        gmm = pickle.load(f)
+        
+    # load MCA
+    with open('Results/MCA.pkl','rb') as f:
+        mca = pickle.load(f)
+    return X_train,X_test,y_train,y_test,mca,gmm
