@@ -138,8 +138,8 @@ def load_saved():
     gmm: GMM 
     """
 
-    X_train = pd.read_csv("Results/X_train", on_bad_lines='skip')
-    X_test = pd.read_csv("Results/X_test", on_bad_lines='skip')
+    X_train = pd.read_csv("Results/X_train",index_col=0 )
+    X_test = pd.read_csv("Results/X_test",index_col=0 )
 
     # Make target variables
     y_train = X_train['points'].copy()
@@ -158,3 +158,25 @@ def load_saved():
     with open('Results/MCA.pkl','rb') as f:
         mca = pickle.load(f)
     return X_train,X_test,y_train,y_test,mca,gmm
+
+def prepare_rec (X_train,X_test,mca):
+    """
+    Preparing and adding columns for the recommendations
+    incl clusters & first three dimensions (MCA)
+    """
+
+    answers_43 = ["A","B","C","D","E","F","G","H","I","J"]
+    cols_mca = [f"43.{i}" for i in answers_43] + ['44','45']
+
+    # Assign cluster (highest prob)
+    X_train['cluster'] = X_train[['proba_1','proba_2']].values.argmax(axis=1)
+    X_test['cluster'] = X_test[['proba_1','proba_2']].values.argmax(axis=1)
+
+    # Take first 3 dimensions (for kNN)
+    X_train[['dim1','dim2','dim3']] = mca.row_coordinates(X_train[cols_mca]).iloc[:,:3].values
+    X_test[['dim1','dim2','dim3']] = mca.row_coordinates(X_test[cols_mca]).iloc[:,:3].values
+
+
+
+
+    return X_train,X_test
