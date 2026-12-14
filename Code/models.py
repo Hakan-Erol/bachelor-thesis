@@ -14,6 +14,10 @@ from sklearn.metrics import root_mean_squared_error,mean_squared_error,r2_score
 from sklearn.linear_model import LinearRegression
 import xgboost as xgb
 import pandas as pd
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import NearestNeighbors
+from scipy import stats
 
 def MCA(X_train,X_test):
     """
@@ -257,3 +261,70 @@ def baseline_test(X_train,X_test,y_train,y_test):
     # Evaluate model
     eval_model(lr,X_test,y_test)
     return lr
+
+
+def kfold_recom(X,y):
+    """
+
+
+    Baseline for the norm
+    7 weeks of education followed by 2 weeks of exams. 9 weeks in total. 3 EC course, 1 EC = 28 hours. 3 EC = 84. 
+    """
+    # keep results for 3 methods 
+    results = {
+        'norm' : [],
+        'gmm' : [],
+        'knn' : []
+    }
+
+    all_points = [] # hold actual score 
+
+    # 5 folds 
+    kf = KFold(n_splits=5,random_state=42,shuffle=True)
+
+    for i, (train_index, test_index) in enumerate(kf.split(X)):
+        # print(f"Fold {i}:")
+
+        # Assinging the right variables from the indices 
+        X_train,X_test = X.iloc[train_index],X.iloc[test_index]
+        y_train,y_test = y.iloc[train_index],y.iloc[test_index]
+
+        # Calculate the "good" group (who scored above median)
+        bound_k = y_train.median()
+        good_k = X_train[ y_train >= bound_k]
+
+        # norm
+        results['norm'] = results['norm'] + list((X_test['46'] - 84/9).abs()) 
+
+        # gmm
+        rec_per_cluster = good_k.groupby('cluster')['46'].median()
+
+        recom_gmm = X_test['cluster'].map(rec_per_cluster)
+        results['gmm'] = results['gmm'] + list((X_test['46'] - recom_gmm).abs())
+
+        # knn
+        
+        
+        features = ['dim1','dim2','dim3','41']
+
+        
+        
+        nbrs = NearestNeighbors(n_neighbors=10)
+        nbrs.fit(good_k[features])
+        
+        distances, indices = nbrs.kneighbors(X_test[features])
+        
+        recom_knn = [good_k['46'].iloc[index].median() for index in indices]
+        results['knn'] = results['knn'] + list((X_test['46'] - recom_knn).abs())
+
+        all_points = all_points + list(y_test)
+    print(f"Successfully calculated {i} folds")
+    return results,all_points
+
+def eval_kfold(results,all_points):
+
+    for option, diff in results.items():
+    
+        rho,p = stats.spearmanr(diff,all_points)
+        print(f"{option} - Rho = {rho}, p = {p} ")
+    return
